@@ -1035,8 +1035,7 @@ private struct EverythingElseGlass: View {
         .padding(.leading, AppStyle.Spacing.small)
         // More air after the text than before the ring, which carries weight of its own.
         .padding(.trailing, AppStyle.Spacing.large)
-        .background(Capsule(style: .continuous).fill(.regularMaterial))
-        .overlay(Capsule(style: .continuous).strokeBorder(AppColors.borderStrong, lineWidth: 0.5))
+        .modifier(EverythingElseCapsuleChromeModifier())
         .onPreferenceChange(EverythingElseCapsuleWidthKey.self) { width in
             guard width > 0 else { return }
             withAnimation(reduceMotion ? nil : EverythingElseMotion.capsuleWidth) {
@@ -1122,6 +1121,22 @@ private struct EverythingElseHoverLabelSizeKey: PreferenceKey {
 }
 
 /// The capsule text's natural width, read from its hidden copy.
+private struct EverythingElseCapsuleChromeModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 26.0, *) {
+            content
+                .glassEffect(
+                    .regular.tint(AppColors.surfaceCard.opacity(0.35)),
+                    in: Capsule(style: .continuous)
+                )
+        } else {
+            content
+                .background(Capsule(style: .continuous).fill(.regularMaterial))
+                .overlay(Capsule(style: .continuous).strokeBorder(AppColors.borderStrong, lineWidth: 0.5))
+        }
+    }
+}
+
 private struct EverythingElseCapsuleWidthKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {

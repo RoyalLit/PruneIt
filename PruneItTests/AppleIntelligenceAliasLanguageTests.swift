@@ -31,6 +31,18 @@ struct AppleIntelligenceAliasLanguageTests {
         #expect(Language.value(for: "GenerativeEdit.CleanUp", siriLanguage: "fr-FR", definedValues: defined) == "language_en")
         #expect(Language.value(for: "settings", siriLanguage: nil, definedValues: defined) == "language_en")
         #expect(Language.value(for: "settings", siriLanguage: "fr-FR", definedValues: { _ in [] }) == "language_en")
+
+        // macOS 27.2+ IFP-prefixed language aliases resolve cleanly, preferring `isIFPEnabled_false_`.
+        let ifpDefined: Set<String> = [
+            "default",
+            "isIFPEnabled_false_language_en",
+            "isIFPEnabled_true_language_en",
+            "isIFPEnabled_false_language_zh_TW",
+            "isIFPEnabled_true_language_zh_TW"
+        ]
+        #expect(Language.value(for: "settings", siriLanguage: "zh-TW", definedValues: { _ in ifpDefined }) == "isIFPEnabled_false_language_zh_TW")
+        #expect(Language.value(for: "settings", siriLanguage: "fr-FR", definedValues: { _ in ifpDefined }) == "isIFPEnabled_false_language_en")
+        #expect(Language.value(for: "settings", siriLanguage: nil, definedValues: { _ in ifpDefined }) == "isIFPEnabled_false_language_en")
     }
 
     @Test func theCatalogResolvesItsLanguageAliasesAndKeepsTheFixedOnes() throws {
@@ -66,8 +78,8 @@ struct AppleIntelligenceAliasLanguageTests {
         for set in AppleIntelligenceCatalog.sets {
             for (alias, value) in set.recovery.usageAliases where value == .language {
                 let defined = Language.defined(for: alias)
-                #expect(defined.contains("language_en"), "\(alias)")
-                #expect(defined.contains { $0.hasPrefix("language_") && $0 != "language_en" }, "\(alias)")
+                #expect(Language.resolvedKey(for: Language.english, in: defined) != nil, "\(alias)")
+                #expect(defined.contains { Language.isLanguageEntry($0, excludingEnglish: true) }, "\(alias)")
             }
         }
     }

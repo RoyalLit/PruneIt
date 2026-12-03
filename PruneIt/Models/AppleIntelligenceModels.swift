@@ -56,6 +56,16 @@ nonisolated enum AppleIntelligenceCatalog {
     /// again replaces exactly those and nothing Apple or another app owns.
     static let subscriber = "com.pahul.pruneit"
 
+    /// macOS 27.0 shipped `VisualGeneration.GenerativePlayground`; macOS 27.2+
+    /// moved Image Playground's diffusion models under `com.apple.Settings.AppleIntelligence.Diffusion`.
+    private static var imagePlaygroundUsageAlias: String {
+        let legacy = "\(AppleIntelligenceAliasLanguage.usageAliasesDirectory)/VisualGeneration.GenerativePlayground"
+        if FileManager.default.fileExists(atPath: legacy) {
+            return "VisualGeneration.GenerativePlayground"
+        }
+        return "com.apple.Settings.AppleIntelligence.Diffusion"
+    }
+
     static let sets: [AppleIntelligenceModelSet] = [
         AppleIntelligenceModelSet(
             name: "com.apple.modelcatalog",
@@ -72,7 +82,7 @@ nonisolated enum AppleIntelligenceCatalog {
             recovery: AppleIntelligenceRecovery(
                 name: "imageGeneration",
                 usageAliases: [
-                    "VisualGeneration.GenerativePlayground": .language,
+                    imagePlaygroundUsageAlias: .language,
                     "VisualGeneration.KeyboardEmojiGenerator": .language,
                 ],
                 assetSetUsages: [:])),

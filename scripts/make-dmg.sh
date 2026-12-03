@@ -46,6 +46,9 @@ if [ ! -d "$APP_PATH" ]; then
   exit 1
 fi
 
+echo "==> Applying ad-hoc codesign to bundle..."
+codesign --force --deep --sign - "$APP_PATH"
+
 # Read version from built bundle
 VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP_PATH/Contents/Info.plist" 2>/dev/null || echo "0.0.0")
 DMG_NAME="$APP_NAME-$VERSION.dmg"

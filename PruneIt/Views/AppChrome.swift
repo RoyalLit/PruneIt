@@ -15,7 +15,7 @@ enum SidebarLayout {
     static let width: CGFloat = 240
     static let horizontalInset: CGFloat = 8
     static let navRowInnerPadding: CGFloat = 8
-    static let selectionCornerRadius: CGFloat = 8
+    static let selectionCornerRadius: CGFloat = 10
     /// Clears unified title-bar traffic lights with a little breathing room below.
     static let topContentInset: CGFloat = 42
 }
@@ -71,9 +71,9 @@ private struct DetailPageScrollEdgeModifier: ViewModifier {
 
     /// Short ramp: the surface should be there as soon as anything slides under the title.
     private static let rampDistance: CGFloat = 12
-    /// Even fully ramped the glass stays partial — enough to separate the title from the
-    /// rows behind it without settling into a panel.
-    private static let maxSurfaceOpacity: CGFloat = 0.55
+    /// Uniform diffused glass band (matching macOS 27 scrolled toolbar legibility)
+    /// while remaining translucent enough that motion underneath still reads softly.
+    private static let maxSurfaceOpacity: CGFloat = 0.85
 
     func body(content: Content) -> some View {
         content
@@ -96,11 +96,16 @@ private struct DetailPageScrollEdgeModifier: ViewModifier {
                     .allowsHitTesting(false)
                     .frame(maxWidth: .infinity)
                     .background {
-                        // Ultra thin, not regular: the band should read as blurred glass with
-                        // the rows still legible through it, not as an opaque panel.
-                        Rectangle()
-                            .fill(.ultraThinMaterial)
-                            .opacity(surfaceProgress * Self.maxSurfaceOpacity)
+                        ZStack(alignment: .bottom) {
+                            Rectangle()
+                                .fill(.regularMaterial)
+                            Rectangle()
+                                .fill(AppColors.surfaceBase.opacity(0.45))
+                            Rectangle()
+                                .fill(AppColors.borderSubtle)
+                                .frame(height: 0.5)
+                        }
+                        .opacity(surfaceProgress * Self.maxSurfaceOpacity)
                     }
             }
             .scrollEdgeEffectHidden(true, for: .top)
@@ -2069,5 +2074,23 @@ extension View {
 
     func sidebarCompactTop() -> some View {
         modifier(SidebarCompactTopModifier())
+    }
+
+    /// Edge-to-edge sidebar backing: on macOS 26+, blends subtle native material
+    /// behind the Warm Graphite card surface so the sidebar tracks macOS 27's
+    /// Liquid Glass transparency slider while preserving text contrast.
+    @ViewBuilder
+    func sidebarSurfaceBackground() -> some View {
+        if #available(macOS 26.0, *) {
+            background {
+                ZStack {
+                    Rectangle().fill(.ultraThinMaterial)
+                    Rectangle().fill(AppColors.surfaceCard.opacity(0.76))
+                }
+                .ignoresSafeArea(.container, edges: .top)
+            }
+        } else {
+            background(AppColors.surfaceCard)
+        }
     }
 }

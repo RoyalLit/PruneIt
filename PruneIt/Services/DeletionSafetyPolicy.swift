@@ -569,9 +569,8 @@ enum DeletionSafetyPolicy {
         return false
     }
 
-    nonisolated static func isProtectedSystemCache(_ url: URL) -> Bool {
+    nonisolated static func isProtectedSystemCache(_ url: URL, home: String = cachedHomePath) -> Bool {
         let standardized = url.standardizedFileURL
-        let home = cachedHomePath
         let cachesPrefix = "\(home)/Library/Caches"
         let path = standardized.path
         guard path.hasPrefix(cachesPrefix + "/") else { return false }
@@ -590,9 +589,8 @@ enum DeletionSafetyPolicy {
         return protectedSystemCacheFolderFragments.contains { lower.contains($0) }
     }
 
-    nonisolated static func isProtectedLogFolder(_ url: URL) -> Bool {
+    nonisolated static func isProtectedLogFolder(_ url: URL, home: String = cachedHomePath) -> Bool {
         let standardized = url.standardizedFileURL
-        let home = cachedHomePath
         let logsPrefix = "\(home)/Library/Logs"
         let path = standardized.path
         guard path == logsPrefix || path.hasPrefix(logsPrefix + "/") else { return false }
@@ -602,9 +600,8 @@ enum DeletionSafetyPolicy {
         return protectedLogFolderNames.contains(topFolder)
     }
 
-    nonisolated static func isProtectedAppContainer(_ url: URL) -> Bool {
+    nonisolated static func isProtectedAppContainer(_ url: URL, home: String = cachedHomePath) -> Bool {
         let standardized = url.standardizedFileURL
-        let home = cachedHomePath
         let containersPrefix = "\(home)/Library/Containers/"
         let path = standardized.path
         guard path.hasPrefix(containersPrefix) else { return false }
@@ -1248,5 +1245,73 @@ enum DeletionSafetyPolicy {
         }
 
         return .blockedNotWhitelisted
+    }
+
+    /// Global safety backstop for `FileDeleter.deleteUserSelectedFiles`.
+    /// Unlike `evaluate(_:)` (which governs automated cache/dev-tool sweeps and refuses
+    /// personal roots, `~/Library/Preferences`, and Hugging Face model stores), this
+    /// protects core OS roots, identity/mail/keychain stores, and top-level user/Library
+    /// containers relative to the provided `home` without blocking user-selected large
+    /// files, AI models, or uninstalled app leftovers.
+    nonisolated static func isProtectedFromUserSelectedDeletion(_ url: URL, home: URL) -> Bool {
+        let standardized = url.standardizedFileURL
+        let path = standardized.path
+        let homePath = home.standardizedFileURL.path
+
+        if isProtectedSystemCache(standardized, home: homePath)
+            || isProtectedAppContainer(standardized, home: homePath)
+            || isProtectedLogFolder(standardized, home: homePath)
+            || isProtectedJetBrainsCachePath(path, home: homePath) {
+            return true
+        }
+
+        let protectedSystemPrefixes = [
+            "/System",
+            "/usr",
+            "/bin",
+            "/sbin",
+            "/etc",
+            "\(homePath)/Library/Keychains",
+            "\(homePath)/Library/Mail",
+            "\(homePath)/Library/Messages",
+            "\(homePath)/Library/Safari",
+            "\(homePath)/System"
+        ]
+        if protectedSystemPrefixes.contains(where: { path == $0 || path.hasPrefix($0 + "/") }) {
+            return true
+        }
+
+        let isInsideInjectedHome = path == homePath || path.hasPrefix(homePath + "/")
+        if !isInsideInjectedHome {
+            let protectedVarPrefixes = [
+                "/var/db", "/var/log", "/var/root", "/var/vm",
+                "/private/var/db", "/private/var/log", "/private/var/root", "/private/var/vm"
+            ]
+            if protectedVarPrefixes.contains(where: { path == $0 || path.hasPrefix($0 + "/") }) {
+                return true
+            }
+        }
+
+        let protectedExactRoots: Set<String> = [
+            "/",
+            "/Applications",
+            "/Library",
+            "/var",
+            "/private/var",
+            homePath,
+            "\(homePath)/Library",
+            "\(homePath)/Library/Application Support",
+            "\(homePath)/Library/Preferences",
+            "\(homePath)/Library/Caches",
+            "\(homePath)/Library/Containers",
+            "\(homePath)/Library/Group Containers",
+            "\(homePath)/Documents",
+            "\(homePath)/Desktop",
+            "\(homePath)/Downloads",
+            "\(homePath)/Movies",
+            "\(homePath)/Music",
+            "\(homePath)/Pictures"
+        ]
+        return protectedExactRoots.contains(path)
     }
 }

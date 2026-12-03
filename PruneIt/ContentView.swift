@@ -355,7 +355,7 @@ struct ContentView: View {
             alignment: .topLeading
         )
         .frame(width: SidebarLayout.width)
-        .background(AppColors.surfaceCard)
+        .sidebarSurfaceBackground()
         .sidebarCompactTop()
     }
 

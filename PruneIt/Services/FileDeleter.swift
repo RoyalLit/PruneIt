@@ -502,9 +502,9 @@ nonisolated final class FileDeleter: Sendable {
                 continue
             }
 
-            // Central safety gate backstop: never allow files hitting never-delete
-            // rules (Keychains, Mail, System, etc.) to be deleted, even if marked eligible.
-            guard DeletionSafetyPolicy.evaluate(url) != .blockedNeverDelete else {
+            // Central safety gate backstop: never allow core system roots, Keychains,
+            // Mail, or top-level user containers to be deleted, even if marked eligible.
+            guard !DeletionSafetyPolicy.isProtectedFromUserSelectedDeletion(url, home: home) else {
                 skippedItems.append(SkippedDeletionItem(
                     path: url.path,
                     displayName: friendlyTitle,

@@ -32,15 +32,52 @@ nonisolated enum AppleIntelligenceAliasLanguage {
         return values
     }
 
+    /// On macOS 27.2+, aliases like `com.apple.Settings.AppleIntelligence` prefix
+    /// language plists with `isIFPEnabled_false_` / `isIFPEnabled_true_` instead of
+    /// shipping bare `language_<code>.plist` files.
+    static let ifpPrefixes = ["isIFPEnabled_false_", "isIFPEnabled_true_"]
+
+    /// Whether a defined plist name represents the requested bare language token
+    /// (e.g. `language_en` or `isIFPEnabled_false_language_en`).
+    static func resolvedKey(for languageToken: String, in defined: Set<String>) -> String? {
+        if defined.contains(languageToken) { return languageToken }
+        for prefix in ifpPrefixes {
+            let prefixed = prefix + languageToken
+            if defined.contains(prefixed) { return prefixed }
+        }
+        return nil
+    }
+
+    /// True when `definedKey` represents a language entry (bare or IFP-prefixed).
+    static func isLanguageEntry(_ definedKey: String, excludingEnglish: Bool = false) -> Bool {
+        let stripped: String
+        if definedKey.hasPrefix("language_") {
+            stripped = definedKey
+        } else if let prefix = ifpPrefixes.first(where: { definedKey.hasPrefix($0 + "language_") }) {
+            stripped = String(definedKey.dropFirst(prefix.count))
+        } else {
+            return false
+        }
+        // Ignore `_useDefault_false` secondary variants when checking language coverage.
+        guard !stripped.hasSuffix("_useDefault_false") else { return false }
+        return excludingEnglish ? stripped != english : true
+    }
+
     /// The first candidate `alias` defines on this Mac, else English.
     static func value(
         for alias: String,
         siriLanguage: String?,
         definedValues: (String) -> Set<String> = { defined(for: $0) }
     ) -> String {
-        guard let siriLanguage else { return english }
         let defined = definedValues(alias)
-        return candidates(for: siriLanguage).first { defined.contains($0) } ?? english
+        if let siriLanguage {
+            for candidate in candidates(for: siriLanguage) {
+                if let resolved = resolvedKey(for: candidate, in: defined) {
+                    return resolved
+                }
+            }
+        }
+        return resolvedKey(for: english, in: defined) ?? english
     }
 
     /// The values macOS ships for `alias`: the plist names in its folder.
