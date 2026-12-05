@@ -1975,6 +1975,51 @@ private final class WindowSizePolicyDelegate: NSObject, NSWindowDelegate {
         }
         return true
     }
+
+    func windowDidUpdate(_ notification: Notification) {
+        if let window = notification.object as? NSWindow {
+            MainActor.assumeIsolated {
+                SidebarToggleRemover.remove(from: window)
+            }
+        }
+        if let chainedDelegate,
+           chainedDelegate.responds(to: #selector(NSWindowDelegate.windowDidUpdate(_:))) {
+            chainedDelegate.windowDidUpdate!(notification)
+        }
+    }
+}
+
+@MainActor
+private enum SidebarToggleRemover {
+    static func remove(from window: NSWindow) {
+        if let splitController = findSplitViewController(in: window.contentViewController),
+           let sidebarItem = splitController.splitViewItems.first,
+           sidebarItem.canCollapse {
+            sidebarItem.canCollapse = false
+        }
+
+        guard let toolbar = window.toolbar else { return }
+        for index in toolbar.items.indices.reversed() {
+            let identifier = toolbar.items[index].itemIdentifier
+            if identifier == .toggleSidebar
+                || identifier.rawValue.localizedCaseInsensitiveContains("sidebar") {
+                toolbar.removeItem(at: index)
+            }
+        }
+    }
+
+    private static func findSplitViewController(in controller: NSViewController?) -> NSSplitViewController? {
+        guard let controller else { return nil }
+        if let splitController = controller as? NSSplitViewController {
+            return splitController
+        }
+        for child in controller.children {
+            if let found = findSplitViewController(in: child) {
+                return found
+            }
+        }
+        return nil
+    }
 }
 
 private struct WindowSizePolicyConfigurator: NSViewRepresentable {
@@ -2023,6 +2068,11 @@ private struct WindowSizePolicyConfigurator: NSViewRepresentable {
             }
 
             clampFrameIfNeeded(window, width: width, minHeight: minHeight)
+            SidebarToggleRemover.remove(from: window)
+            DispatchQueue.main.async { [weak window] in
+                guard let window else { return }
+                SidebarToggleRemover.remove(from: window)
+            }
         }
 
         private func clampFrameIfNeeded(_ window: NSWindow, width: CGFloat, minHeight: CGFloat) {
