@@ -58,12 +58,12 @@ struct ContentView: View {
         NavigationSplitView(columnVisibility: .constant(.all)) {
             sidebar
                 .navigationSplitViewColumnWidth(SidebarLayout.width)
+                .sidebarToggleRemoved()
         } detail: {
             detailColumn
+                .sidebarToggleRemoved()
         }
         .navigationSplitViewStyle(.balanced)
-        .removingSidebarToggle()
-        .sidebarToggleRemoved()
         .task {
             await runStartupMaintenance()
         }
@@ -1089,18 +1089,5 @@ struct SidebarWatermarkView: View {
         .padding(.bottom, AppStyle.Spacing.small)
         .help(String(localized: "Built with purpose by Pahul"))
         .accessibilityLabel(String(localized: "Built with purpose by Pahul"))
-    }
-}
-
-private extension View {
-    /// The sidebar is always shown, so the system toggle only crowds its header.
-    /// `toolbar(removing:)` needs macOS 14; macOS 13 keeps the toggle.
-    @ViewBuilder
-    func removingSidebarToggle() -> some View {
-        if #available(macOS 14.0, *) {
-            toolbar(removing: .sidebarToggle)
-        } else {
-            self
-        }
     }
 }

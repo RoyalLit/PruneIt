@@ -10,12 +10,6 @@ struct AppRootView: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.openWindow) private var openWindow
 
-  /// There is no access gate: without Full Disk Access the app runs limited scans and the
-  /// tabs that need more say so themselves. See `ScanAccess` and `LookDeeperView`.
-  private var showsAppChrome: Bool {
-    hasCompletedOnboarding || isOnboardingExitingToHome
-  }
-
   private var showsMainApp: Bool {
     hasCompletedOnboarding || isMainAppRevealed || reduceMotion
   }
@@ -51,7 +45,7 @@ struct AppRootView: View {
         .allowsHitTesting(!isOnboardingExitingToHome)
       }
     }
-    .toolbar(showsAppChrome ? .visible : .hidden, for: .windowToolbar)
+    .toolbar(.hidden, for: .windowToolbar)
     // Returning from System Settings is the moment access typically changes, and `scenePhase`
     // never reports it on macOS (probe-proven), so the app-level notification is the signal.
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
