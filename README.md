@@ -56,7 +56,7 @@ graph TD
     
     C --> E[App & System Caches]
     C --> F[Developer Toolchains: DerivedData, node_modules]
-    C --> G[Large Forgotten Files (size threshold is yours to set)]
+    C --> G["Large Forgotten Files (size threshold is yours to set)"]
     C --> H[Orphaned App Leftovers]
     
     E --> I{Safety Tier Evaluation}
