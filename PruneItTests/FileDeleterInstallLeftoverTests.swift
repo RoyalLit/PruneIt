@@ -65,9 +65,17 @@ struct FileDeleterInstallLeftoverTests {
 
         #expect(report.deletedItems.isEmpty)
         let failed = try #require(report.failedItems.first)
-        #expect(failed.reason == .needsAdministrator)
+        // Setup when this build can use the helper, manual removal when it never can.
+        #expect(failed.reason == CleanFailureReason.administratorRequired)
         #expect(failed.sizeBytes == 900)
         #expect(report.failedItems.count == 1)
+    }
+
+    @Test func unsignedBuildsAreToldToRemoveByHand() {
+        let expected: CleanFailureReason = HelperSigning.currentAppSatisfiesHelper
+            ? .needsAdministrator : .needsManualRemoval
+        #expect(CleanFailureReason.administratorRequired == expected)
+        #expect(!CleanFailureReason.needsManualRemoval.showsRetry)
     }
 
     @Test func helperThatTriedAndFailedOffersRetry() async throws {

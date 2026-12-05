@@ -3088,7 +3088,7 @@ final class PruneItStore: ObservableObject {
             CleanFailureItem(
                 path: app.bundleURL.path,
                 displayName: app.name,
-                reason: .needsAdministrator,
+                reason: .administratorRequired,
                 sizeBytes: items.reduce(0) { $0 + $1.sizeBytes }
             )
         }

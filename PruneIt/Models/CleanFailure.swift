@@ -1,4 +1,5 @@
 import Foundation
+import Security
 
 /// Whether the filesystem itself will refuse to give a file up, no matter what
 /// permissions PruneIt holds. This is the only thing that justifies telling
@@ -38,6 +39,9 @@ nonisolated enum FileProtection {
 nonisolated enum CleanFailureReason: Equatable, Error {
     case needsFullDiskAccess
     case needsAdministrator
+    /// Same situation, but this copy of PruneIt is not signed in a way the root helper
+    /// accepts (a build from source), so setup could never succeed. Say so instead.
+    case needsManualRemoval
     case inUse
     case systemProtected
     case safetySkipped
@@ -56,6 +60,8 @@ nonisolated enum CleanFailureReason: Equatable, Error {
             String(localized: "PruneIt needs Full Disk Access to remove this.")
         case .needsAdministrator:
             String(localized: "This app was installed by an administrator, so macOS won't let it be moved on its own. Set up secure removal once and PruneIt can finish it.")
+        case .needsManualRemoval:
+            String(localized: "This app was installed by an administrator. This build of PruneIt can't use secure removal, so drag it to the Trash in Finder and enter your password.")
         case .inUse:
             String(localized: "An app is still using this. Quit it and clean again.")
         case .systemProtected:
@@ -79,7 +85,7 @@ nonisolated enum CleanFailureReason: Equatable, Error {
         switch self {
         case .needsFullDiskAccess:
             "lock.fill"
-        case .needsAdministrator:
+        case .needsAdministrator, .needsManualRemoval:
             "lock.fill"
         case .inUse:
             "app.badge.fill"
@@ -100,6 +106,12 @@ nonisolated enum CleanFailureReason: Equatable, Error {
         }
     }
 
+    /// What a held, administrator-owned item should report: setup when the helper can
+    /// work with this copy of the app, manual removal when it never can.
+    static var administratorRequired: CleanFailureReason {
+        HelperSigning.currentAppSatisfiesHelper ? .needsAdministrator : .needsManualRemoval
+    }
+
     var showsOpenSettings: Bool {
         self == .needsFullDiskAccess
     }
@@ -110,7 +122,7 @@ nonisolated enum CleanFailureReason: Equatable, Error {
         switch self {
         case .inUse, .unknown, .needsAdministrator, .xcodeLicenseNotAccepted:
             true
-        case .needsFullDiskAccess, .systemProtected, .safetySkipped, .keptForOtherApp,
+        case .needsFullDiskAccess, .needsManualRemoval, .systemProtected, .safetySkipped, .keptForOtherApp,
              .simulatorServiceNeedsRestart, .simulatorToolsMissing:
             false
         }
@@ -265,4 +277,19 @@ extension DeletionReport {
         let skipped = skippedItems.lazy.filter(\.isUserVisible).map(CleanFailureItem.init(skipped:))
         return failed + skipped
     }
+}
+
+/// Whether this running copy of PruneIt is signed the way the root helper demands.
+/// A build from source (ad-hoc or personal-team signature) never is, so secure
+/// removal setup would loop forever; callers use this to say so up front.
+nonisolated enum HelperSigning {
+    static let currentAppSatisfiesHelper: Bool = {
+        var code: SecCode?
+        guard SecCodeCopySelf([], &code) == errSecSuccess, let code else { return false }
+        var requirement: SecRequirement?
+        guard SecRequirementCreateWithString(
+            PruneItHelperConstants.clientRequirement as CFString, [], &requirement
+        ) == errSecSuccess, let requirement else { return false }
+        return SecCodeCheckValidity(code, [], requirement) == errSecSuccess
+    }()
 }

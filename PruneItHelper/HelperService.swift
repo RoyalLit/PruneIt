@@ -194,7 +194,7 @@ final class HelperService: NSObject, PruneItHelperProtocol {
 
         let sourceName = source.lastPathComponent
         let sourceFD = sourceName.withCString {
-            openat(sourceParentFD, $0, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+            openat(sourceParentFD, $0, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
         }
         guard sourceFD >= 0 else { return notMoved }
         defer { close(sourceFD) }
@@ -263,6 +263,11 @@ final class HelperService: NSObject, PruneItHelperProtocol {
         guard fstat(fileDescriptor, &info) == 0 else { return false }
         var succeeded = true
 
+        // A hard link shares its inode with files outside the item being trashed, so
+        // changing its owner would change those files too. Leave it as it is and let
+        // the caller report that emptying may ask for a password.
+        if (info.st_mode & S_IFMT) == S_IFREG && info.st_nlink > 1 { return false }
+
         if (info.st_mode & S_IFMT) == S_IFDIR {
             let duplicate = dup(fileDescriptor)
             guard duplicate >= 0, let directory = fdopendir(duplicate) else {
@@ -280,7 +285,7 @@ final class HelperService: NSObject, PruneItHelperProtocol {
                 if name == "." || name == ".." { continue }
 
                 let childFD = name.withCString {
-                    openat(fileDescriptor, $0, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+                    openat(fileDescriptor, $0, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
                 }
                 if childFD >= 0 {
                     if !chownRecursively(fileDescriptor: childFD, uid: uid, gid: gid) {

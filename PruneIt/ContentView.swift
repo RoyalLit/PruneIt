@@ -55,11 +55,15 @@ struct ContentView: View {
 #endif
 
     var body: some View {
-        HStack(spacing: 0) {
+        NavigationSplitView(columnVisibility: .constant(.all)) {
             sidebar
-            sidebarDivider
+                .navigationSplitViewColumnWidth(SidebarLayout.width)
+        } detail: {
             detailColumn
         }
+        .navigationSplitViewStyle(.balanced)
+        .removingSidebarToggle()
+        .sidebarToggleRemoved()
         .task {
             await runStartupMaintenance()
         }
@@ -223,22 +227,10 @@ struct ContentView: View {
         } message: {
             Text(store.errorMessage ?? "")
         }
-        .frame(width: AppWindowLayout.width)
-        .frame(minHeight: AppWindowLayout.minHeight)
-        .fixedAppWindowWidth()
+        .frame(minWidth: AppWindowLayout.width, minHeight: AppWindowLayout.minHeight)
+        .windowSizePolicy()
         .tint(AppColors.textPrimary)
         .modifier(DiskSummaryRefreshModifier())
-    }
-
-    /// Hairline between the flush sidebar and the detail column, matching the
-    /// separator NavigationSplitView used to draw.
-    private var sidebarDivider: some View {
-        Rectangle()
-            .fill(AppColors.borderSubtle)
-            .frame(width: 1)
-            .frame(maxHeight: .infinity)
-            .ignoresSafeArea(.container, edges: .top)
-            .id(appearanceModeRaw)
     }
 
     private var detailColumn: some View {
@@ -354,7 +346,7 @@ struct ContentView: View {
             maxHeight: .infinity,
             alignment: .topLeading
         )
-        .frame(width: SidebarLayout.width)
+        .frame(minWidth: SidebarLayout.width)
         .sidebarSurfaceBackground()
         .sidebarCompactTop()
     }
@@ -1097,5 +1089,18 @@ struct SidebarWatermarkView: View {
         .padding(.bottom, AppStyle.Spacing.small)
         .help(String(localized: "Built with purpose by Pahul"))
         .accessibilityLabel(String(localized: "Built with purpose by Pahul"))
+    }
+}
+
+private extension View {
+    /// The sidebar is always shown, so the system toggle only crowds its header.
+    /// `toolbar(removing:)` needs macOS 14; macOS 13 keeps the toggle.
+    @ViewBuilder
+    func removingSidebarToggle() -> some View {
+        if #available(macOS 14.0, *) {
+            toolbar(removing: .sidebarToggle)
+        } else {
+            self
+        }
     }
 }

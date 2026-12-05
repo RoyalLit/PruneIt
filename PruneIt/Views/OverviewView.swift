@@ -634,10 +634,12 @@ struct OverviewPlainRow: View {
                 .overviewNumberTransition(bytes, reduceMotion: reduceMotion)
                 .foregroundStyle(AppColors.textPrimary)
                 .frame(minWidth: 64, alignment: .trailing)
-            Image(systemName: "chevron.right")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(AppColors.textTertiary.opacity(0.3))
+            // Nothing opens from here, so no chevron; the spacer keeps the figures
+            // lined up with the rows above that do open a tab.
+            Color.clear
+                .frame(width: 10, height: 1)
                 .padding(.leading, 2)
+                .accessibilityHidden(true)
         }
         .padding(.horizontal, AppStyle.Row.scanCardHorizontalPadding)
         .padding(.vertical, 11)

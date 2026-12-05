@@ -83,13 +83,7 @@ private struct PruneItButtonBody: View {
             .padding(.horizontal, isSquare ? 0 : horizontalPadding)
             .frame(height: height)
             .fixedSize(horizontal: shouldFixHorizontalSize, vertical: true)
-            .background(background, in: Capsule(style: .continuous))
-            .overlay {
-                if let border {
-                    Capsule(style: .continuous)
-                        .strokeBorder(border, lineWidth: 1)
-                }
-            }
+            .modifier(ButtonSurface(role: role, fill: background, border: border))
             .contentShape(Capsule(style: .continuous))
             .opacity(isEnabled ? 1 : 0.45)
             .layoutPriority(1)
@@ -181,5 +175,30 @@ private struct PruneItButtonBody: View {
 
     private var border: Color? {
         role == .secondary ? AppColors.borderStrong : nil
+    }
+}
+
+/// The button's surface. Secondary and soft actions take the system's interactive
+/// Liquid Glass on macOS 26+, so they respond to press and pointer the way system
+/// controls do; the solid primary and destructive fills, and every pre-26 system,
+/// keep the app's own flat fills.
+private struct ButtonSurface: ViewModifier {
+    let role: PruneItButtonStyle.Role
+    let fill: Color
+    let border: Color?
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(macOS 26.0, *), role == .secondary || role == .soft {
+            content.glassEffect(.regular.interactive(), in: Capsule(style: .continuous))
+        } else {
+            content
+                .background(fill, in: Capsule(style: .continuous))
+                .overlay {
+                    if let border {
+                        Capsule(style: .continuous).strokeBorder(border, lineWidth: 1)
+                    }
+                }
+        }
     }
 }

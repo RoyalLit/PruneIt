@@ -174,7 +174,7 @@ struct PruneItApp: App {
                 }
         }
         .defaultSize(width: AppWindowLayout.width, height: AppWindowLayout.defaultHeight)
-        .windowResizability(.contentSize)
+        .windowResizability(.contentMinSize)
         .windowStyle(.hiddenTitleBar)
         .commands {
             PruneItCommands(store: store, updater: appDelegate.updater)

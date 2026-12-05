@@ -656,7 +656,7 @@ nonisolated final class FileDeleter: Sendable {
                     stillFailed.append(FailedDeletionItem(
                         path: item.path,
                         displayName: item.displayName,
-                        reason: .needsAdministrator,
+                        reason: .administratorRequired,
                         sizeBytes: item.sizeBytes
                     ))
                 }

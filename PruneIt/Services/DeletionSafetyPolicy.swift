@@ -1265,17 +1265,34 @@ enum DeletionSafetyPolicy {
             return true
         }
 
+        // Compared case-insensitively (APFS usually is) and again after resolving
+        // symlinks, so neither `/SYSTEM/x` nor a link into a protected root slips by.
+        // Only the parent is resolved: trashing a symlink removes the link, not its target.
+        let resolvedURL = standardized.deletingLastPathComponent().resolvingSymlinksInPath()
+            .appendingPathComponent(standardized.lastPathComponent)
+        let resolvedHome = home.standardizedFileURL.resolvingSymlinksInPath().path
+        return pathIsProtected(path, homePath: homePath)
+            || pathIsProtected(resolvedURL.path, homePath: resolvedHome)
+    }
+
+    nonisolated private static func pathIsProtected(_ rawPath: String, homePath rawHome: String) -> Bool {
+        let path = rawPath.lowercased()
+        let homePath = rawHome.lowercased()
+
         let protectedSystemPrefixes = [
-            "/System",
+            "/system",
             "/usr",
             "/bin",
             "/sbin",
             "/etc",
-            "\(homePath)/Library/Keychains",
-            "\(homePath)/Library/Mail",
-            "\(homePath)/Library/Messages",
-            "\(homePath)/Library/Safari",
-            "\(homePath)/System"
+            "/private/etc",
+            "\(homePath)/library/keychains",
+            "\(homePath)/library/mail",
+            "\(homePath)/library/messages",
+            "\(homePath)/library/safari",
+            "\(homePath)/library/mobile documents",
+            "\(homePath)/library/cloudstorage",
+            "\(homePath)/system"
         ]
         if protectedSystemPrefixes.contains(where: { path == $0 || path.hasPrefix($0 + "/") }) {
             return true
@@ -1294,23 +1311,25 @@ enum DeletionSafetyPolicy {
 
         let protectedExactRoots: Set<String> = [
             "/",
-            "/Applications",
-            "/Library",
+            "/applications",
+            "/library",
+            "/users",
+            "/volumes",
             "/var",
             "/private/var",
             homePath,
-            "\(homePath)/Library",
-            "\(homePath)/Library/Application Support",
-            "\(homePath)/Library/Preferences",
-            "\(homePath)/Library/Caches",
-            "\(homePath)/Library/Containers",
-            "\(homePath)/Library/Group Containers",
-            "\(homePath)/Documents",
-            "\(homePath)/Desktop",
-            "\(homePath)/Downloads",
-            "\(homePath)/Movies",
-            "\(homePath)/Music",
-            "\(homePath)/Pictures"
+            "\(homePath)/library",
+            "\(homePath)/library/application support",
+            "\(homePath)/library/preferences",
+            "\(homePath)/library/caches",
+            "\(homePath)/library/containers",
+            "\(homePath)/library/group containers",
+            "\(homePath)/documents",
+            "\(homePath)/desktop",
+            "\(homePath)/downloads",
+            "\(homePath)/movies",
+            "\(homePath)/music",
+            "\(homePath)/pictures"
         ]
         return protectedExactRoots.contains(path)
     }

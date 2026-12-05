@@ -1912,7 +1912,7 @@ enum AppWindowLayout {
     static let defaultHeight: CGFloat = 700
 }
 
-private enum FixedWindowWidthStorage {
+private enum WindowSizePolicyStorage {
     static var delegateKey: UInt8 = 0
 }
 
@@ -1940,21 +1940,22 @@ enum CleaningQuitGuard {
     }
 }
 
-/// Clamps live resize attempts; SwiftUI often overrides `minSize` / `maxSize` alone.
-private final class FixedWindowWidthDelegate: NSObject, NSWindowDelegate {
-    let fixedWidth: CGFloat
+/// Keeps live resizes above the minimum size (SwiftUI often overrides `minSize`
+/// alone) and guards window close while a clean is running. Width is free to grow.
+private final class WindowSizePolicyDelegate: NSObject, NSWindowDelegate {
+    let minWidth: CGFloat
     let minHeight: CGFloat
     private weak var chainedDelegate: NSWindowDelegate?
 
-    init(fixedWidth: CGFloat, minHeight: CGFloat, chainedDelegate: NSWindowDelegate?) {
-        self.fixedWidth = fixedWidth
+    init(minWidth: CGFloat, minHeight: CGFloat, chainedDelegate: NSWindowDelegate?) {
+        self.minWidth = minWidth
         self.minHeight = minHeight
         self.chainedDelegate = chainedDelegate
     }
 
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
         let clamped = NSSize(
-            width: fixedWidth,
+            width: max(frameSize.width, minWidth),
             height: max(frameSize.height, minHeight)
         )
         if let chainedDelegate,
@@ -1976,7 +1977,7 @@ private final class FixedWindowWidthDelegate: NSObject, NSWindowDelegate {
     }
 }
 
-private struct FixedWindowWidthConfigurator: NSViewRepresentable {
+private struct WindowSizePolicyConfigurator: NSViewRepresentable {
     func makeNSView(context: Context) -> ConfiguratorHostingView {
         ConfiguratorHostingView()
     }
@@ -1997,24 +1998,24 @@ private struct FixedWindowWidthConfigurator: NSViewRepresentable {
             let minHeight = AppWindowLayout.minHeight
 
             window.minSize = NSSize(width: width, height: minHeight)
-            window.maxSize = NSSize(width: width, height: .greatestFiniteMagnitude)
+            window.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
 
             if let existing = objc_getAssociatedObject(
                 window,
-                &FixedWindowWidthStorage.delegateKey
-            ) as? FixedWindowWidthDelegate {
+                &WindowSizePolicyStorage.delegateKey
+            ) as? WindowSizePolicyDelegate {
                 if window.delegate !== existing {
                     window.delegate = existing
                 }
             } else {
-                let delegate = FixedWindowWidthDelegate(
-                    fixedWidth: width,
+                let delegate = WindowSizePolicyDelegate(
+                    minWidth: width,
                     minHeight: minHeight,
                     chainedDelegate: window.delegate
                 )
                 objc_setAssociatedObject(
                     window,
-                    &FixedWindowWidthStorage.delegateKey,
+                    &WindowSizePolicyStorage.delegateKey,
                     delegate,
                     .OBJC_ASSOCIATION_RETAIN_NONATOMIC
                 )
@@ -2027,11 +2028,10 @@ private struct FixedWindowWidthConfigurator: NSViewRepresentable {
         private func clampFrameIfNeeded(_ window: NSWindow, width: CGFloat, minHeight: CGFloat) {
             var frame = window.frame
             let targetHeight = max(frame.height, minHeight)
-            guard abs(frame.width - width) > 0.5 || abs(frame.height - targetHeight) > 0.5 else { return }
+            let targetWidth = max(frame.width, width)
+            guard abs(frame.width - targetWidth) > 0.5 || abs(frame.height - targetHeight) > 0.5 else { return }
 
-            let widthDelta = width - frame.width
-            frame.size.width = width
-            frame.origin.x -= widthDelta
+            frame.size.width = targetWidth
             if abs(frame.height - targetHeight) > 0.5 {
                 frame.origin.y += frame.height - targetHeight
                 frame.size.height = targetHeight
@@ -2064,8 +2064,8 @@ private struct SidebarCompactTopModifier: ViewModifier {
 }
 
 extension View {
-    func fixedAppWindowWidth() -> some View {
-        background(FixedWindowWidthConfigurator())
+    func windowSizePolicy() -> some View {
+        background(WindowSizePolicyConfigurator())
     }
 
     func detailColumnCompactTop() -> some View {
@@ -2076,18 +2076,28 @@ extension View {
         modifier(SidebarCompactTopModifier())
     }
 
+    /// Removes the system sidebar toggle item from `NavigationSplitView`'s toolbar
+    /// so it does not crowd the traffic lights and sidebar brand header.
+    @ViewBuilder
+    func sidebarToggleRemoved() -> some View {
+        if #available(macOS 14.0, *) {
+            toolbar(removing: .sidebarToggle)
+        } else {
+            self
+        }
+    }
+
     /// Edge-to-edge sidebar backing: on macOS 26+, blends subtle native material
     /// behind the Warm Graphite card surface so the sidebar tracks macOS 27's
     /// Liquid Glass transparency slider while preserving text contrast.
     @ViewBuilder
     func sidebarSurfaceBackground() -> some View {
         if #available(macOS 26.0, *) {
+            // NavigationSplitView draws the system's Liquid Glass sidebar itself; a
+            // faint card tint keeps the app's warm graphite showing through it.
             background {
-                ZStack {
-                    Rectangle().fill(.ultraThinMaterial)
-                    Rectangle().fill(AppColors.surfaceCard.opacity(0.76))
-                }
-                .ignoresSafeArea(.container, edges: .top)
+                AppColors.surfaceCard.opacity(0.35)
+                    .ignoresSafeArea(.container, edges: .top)
             }
         } else {
             background(AppColors.surfaceCard)
