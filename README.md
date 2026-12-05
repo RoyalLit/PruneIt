@@ -18,8 +18,19 @@ PruneIt runs **100% on-device** with zero subscriptions, zero tracking, and zero
 ## 🖼️ Product Showcase
 
 <div align="center">
-  <img src="./Assets/overview.png" alt="PruneIt Overview" width="750" style="border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.3);" />
+  <img src="./Assets/screenshots/overview.png" alt="PruneIt Overview: storage breakdown, scanned categories and guarded system allocations" width="900" />
+  <p><em>Overview: where your space goes, and what PruneIt may safely reclaim.</em></p>
 </div>
+
+<table>
+  <tr>
+    <td width="50%"><img src="./Assets/screenshots/app-caches.png" alt="App Caches with Safe to Clean and Check First labels" /><br /><sub><b>App Caches</b>: every item explained, labelled Safe to Clean or Check First.</sub></td>
+    <td width="50%"><img src="./Assets/screenshots/dev-tools.png" alt="Dev Tools listing Xcode, npm, Gradle and Homebrew caches" /><br /><sub><b>Dev Tools</b>: Xcode, npm, Gradle, Homebrew and more.</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="./Assets/screenshots/settings.png" alt="Settings with startup, Finder, deleted apps and appearance options" width="50%" /><br /><sub><b>Settings</b>: menu bar, Finder integration, appearance and scheduled cleaning.</sub></td>
+  </tr>
+</table>
 
 ---
 
